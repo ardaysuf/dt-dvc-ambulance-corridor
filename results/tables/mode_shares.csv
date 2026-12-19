@@ -1,0 +1,13 @@
+shoulder_state,density_level,share_M1,share_M2,share_M2c,share_M3,share_M4
+none,congested,0.0,0.0347375,0.5528500000000001,0.0,0.4123875
+none,high,0.0,0.242875,0.6694,0.0,0.087675
+none,low,0.0,0.90205,0.09795000000000001,0.0,0.0
+none,medium,0.0,0.6496,0.34152499999999997,0.0,0.0088875
+open,congested,1.0,0.0,0.0,0.0,0.0
+open,high,1.0,0.0,0.0,0.0,0.0
+open,low,1.0,0.0,0.0,0.0,0.0
+open,medium,1.0,0.0,0.0,0.0,0.0
+partially_blocked,congested,0.0,0.0284625,0.533425,0.0,0.438025
+partially_blocked,high,0.0,0.22636249999999997,0.6744749999999999,0.0,0.09918750000000001
+partially_blocked,low,0.0,0.8803875,0.11961250000000001,0.0,0.0
+partially_blocked,medium,0.0,0.6325999999999999,0.3597125,0.0,0.007725

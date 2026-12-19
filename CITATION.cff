@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Bu yazılımı kullanırsanız lütfen aşağıdaki şekilde atıf yapın."
+title: "DT-DVC: Otoyollarda ambulans için karar tablolu dinamik koridor (SUMO benzetimi)"
+authors:
+  - family-names: "Öztemür"
+    given-names: "Arda Yusuf"
+    affiliation: "Bilgisayar Mühendisliği Bölümü, Fırat Üniversitesi, Elazığ, Türkiye"
+    email: "ardayusufoztemur@gmail.com"
+repository-code: "https://github.com/ardaysuf/dt-dvc-ambulance-corridor"
+license: MIT
+keywords:
+  - emergency corridor
+  - ambulance
+  - SUMO
+  - connected vehicles
+  - zipper merge

@@ -1,0 +1,21 @@
+# Python / ortam
+.venv/
+__pycache__/
+*.pyc
+
+# Önbellekler ve geçici dosyalar
+results/.mplcache/
+*.log
+~$*
+
+# Telifli kaynak PDF'leri ve eski rapor dosyaları
+Makaleler/
+/*.docx
+/*.pdf
+
+# Makale çıktıları komutla yeniden üretilir (python -m paper.build_paper)
+paper/*.docx
+paper/*.pdf
+
+# Eski makale üreticisi (yerini paper/ aldı)
+build_article_docx.py
