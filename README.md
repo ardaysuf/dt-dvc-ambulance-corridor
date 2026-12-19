@@ -20,6 +20,7 @@
 - `src/simulation_runner.py`: tek senaryo koşucu (libsumo, isteğe bağlı `sumo-gui`).
 - `src/analysis.py`: tohum düzeyinde %95 GA, eşleştirilmiş Wilcoxon + Holm.
 - `run_single.py`, `run_experiments.py`, `analyze_results.py`, `plot_results.py`: komut satırı betikleri.
+- `make_screenshots.py`: makaledeki Şekil 1 için SUMO-GUI görüntüleri (tekrar üretilebilir).
 - `diagnose_classifier.py`: ilk sürümün hız eşikli sınıflandırıcısı ile HCM sınıflandırıcısının aynı gözlemlerdeki çıktıları.
 - `paper/`: IEEE biçimli makaleyi sonuçlardan üreten kod (`build_paper.py`, `results_text.py`, `references.py`).
 - `results/v1_single_seed/`: en eski sürümün tek tohumlu sonuçları (yalnızca karşılaştırma için).
