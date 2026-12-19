@@ -1,7 +1,11 @@
 """Ham deney sonuçlarından makale tablolarını (CSV) ve kısa bir özet üretir.
 
 Örnek kullanım:
-    python analyze_results.py --input results/experiment_results_full.csv
+    python analyze_results.py
+
+Girdiler: results/experiment_results_full.csv (değerlendirme tohumları),
+results/experiment_results_sensitivity.csv ve results/design/ (tasarım
+tohumları); bulunmayan dosyanın tabloları atlanır.
 """
 
 from __future__ import annotations
@@ -23,6 +27,8 @@ from src.analysis import (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Deney sonuçlarının istatistiksel özeti.")
     parser.add_argument("--input", default="results/experiment_results_full.csv")
+    parser.add_argument("--sensitivity", default="results/experiment_results_sensitivity.csv")
+    parser.add_argument("--design-dir", default="results/design")
     parser.add_argument("--output-dir", default="results/tables")
     return parser.parse_args()
 
@@ -95,6 +101,17 @@ def main() -> None:
     abl_test.to_csv(out / "ablation_paired_tests.csv", index=False)
     grouped_ci(pb, ["density_level"]).to_csv(out / "ablation_ci.csv", index=False)
 
+    # 4b. Politika ablasyonu: seçilen politika ile ilk politika (açık olmayan emniyet şeridi)
+    not_open = df[df["shoulder_state"].isin(["none", "partially_blocked"]) & (df["compliance_rate"] == 1.0)
+                  & df["method"].isin(["DT_DVC", "DT_DVC_polV1"])]
+    if (not_open["method"] == "DT_DVC_polV1").any():
+        grouped_ci(not_open, ["shoulder_state", "density_level"]).to_csv(out / "ablation_policy_ci.csv", index=False)
+        for metric in ("hard_brakes_per_veh_h", "low_ttc_per_veh_h"):
+            grouped_ci(not_open, ["shoulder_state"], metric).to_csv(
+                out / f"ablation_policy_{metric}_ci.csv", index=False)
+        paired_cell_tests(not_open, "DT_DVC", "DT_DVC_polV1").to_csv(
+            out / "ablation_policy_tests.csv", index=False)
+
     # 5. Uyum oranı
     comp = df[(df["num_main_lanes"] == 3) & (df["shoulder_state"] == "none")
               & (df["method"] == "DT_DVC") & df["density_level"].isin(["high", "congested"])]
@@ -105,6 +122,37 @@ def main() -> None:
 
     # 6. Mod kullanım payları
     mode_shares(main_df, ["shoulder_state", "density_level"]).to_csv(out / "mode_shares.csv", index=False)
+
+    # 7. Eşik ve ufuk duyarlılığı (emniyet şeridi yok)
+    sens_path = Path(args.sensitivity)
+    if sens_path.exists():
+        sens = pd.concat([
+            load_results(str(sens_path)),
+            main_df[(main_df["shoulder_state"] == "none") & (main_df["method"] == "DT_DVC")],
+        ], ignore_index=True)
+        grouped_ci(sens, ["density_level"]).to_csv(out / "sensitivity_ci.csv", index=False)
+        grouped_ci(sens, []).to_csv(out / "sensitivity_overall_ci.csv", index=False)
+        rows = []
+        for name in sorted(sens["method"].unique()):
+            if name == "DT_DVC":
+                continue
+            t = paired_cell_tests(sens, name, "DT_DVC")
+            rows.append({"method": name, "cells": len(t),
+                         "better": int((t["verdict"] == "daha iyi").sum()),
+                         "worse": int((t["verdict"] == "daha kötü").sum())})
+        pd.DataFrame(rows).to_csv(out / "sensitivity_verdicts.csv", index=False)
+
+    # 8. Tasarım aşaması (tohum 1..20): aday politikalar ve ilk sürüm
+    design_dir = Path(args.design_dir)
+    design_files = sorted(design_dir.glob("*.csv")) if design_dir.exists() else []
+    if design_files:
+        des = pd.concat([load_results(str(p)) for p in design_files], ignore_index=True)
+        des = des[des["shoulder_state"].isin(["none", "partially_blocked"]) & (des["compliance_rate"] == 1.0)
+                  & ((des["variant"] == "") | des["variant"].str.startswith("pol"))]
+        des.loc[des["method"] == "DT_DVC", "method"] = "DT_DVC_polV1"
+        for metric, name in (("ambulance_travel_time_s", "time"), ("hard_brakes_per_veh_h", "hard_brakes")):
+            grouped_ci(des, ["density_level"], metric).to_csv(out / f"design_{name}_by_density.csv", index=False)
+            grouped_ci(des, [], metric).to_csv(out / f"design_{name}_overall.csv", index=False)
 
     # Kısa konsol özeti
     pd.set_option("display.width", 200)

@@ -13,15 +13,16 @@
 
 - `src/config.py`: yol geometrisi, araç tipleri, talep düzeyleri, denetleyici parametreleri.
 - `src/network_generator.py`: SUMO ağ/rota/yapılandırma dosyaları (ağlar önbelleğe alınır).
-- `src/decision_table.py`: durumsuz karar tablosu ve en kısa mod süresini uygulayan `ModeSupervisor`.
+- `src/decision_table.py`: HCM hizmet düzeyi yoğunluk sınıflandırıcısı, durumsuz karar tablosu ve en kısa mod süresini uygulayan `ModeSupervisor`.
 - `src/safety_shield.py`: boşluk ve TTC denetimi (çevre araçlar ve ambulans için).
 - `src/corridor_controller.py`: modların uygulanması (şerit değiştirme, Fermuar, işbirlikçi yavaşlama).
 - `src/metrics.py`: süre, maruziyete bölünmüş ani fren / düşük TTC oranları, tekil çarpışmalar, mod payları.
 - `src/simulation_runner.py`: tek senaryo koşucu (libsumo, isteğe bağlı `sumo-gui`).
 - `src/analysis.py`: tohum düzeyinde %95 GA, eşleştirilmiş Wilcoxon + Holm.
 - `run_single.py`, `run_experiments.py`, `analyze_results.py`, `plot_results.py`: komut satırı betikleri.
+- `diagnose_classifier.py`: ilk sürümün hız eşikli sınıflandırıcısı ile HCM sınıflandırıcısının aynı gözlemlerdeki çıktıları.
 - `paper/`: IEEE biçimli makaleyi sonuçlardan üreten kod (`build_paper.py`, `results_text.py`, `references.py`).
-- `results/v1_single_seed/`: ilk sürümün tek tohumlu sonuçları (yalnızca karşılaştırma için).
+- `results/v1_single_seed/`: en eski sürümün tek tohumlu sonuçları (yalnızca karşılaştırma için).
 
 ## Kurulum
 
@@ -36,7 +37,11 @@ Linux/macOS'ta `.\.venv\Scripts\python.exe` yerine `.venv/bin/python` kullanın.
 
 ## Veri
 
-- `results/experiment_results_full.csv`: makaledeki 4320 koşunun ham sonuçları (her satır bir koşu).
+Kurallar tasarım tohumlarında (1–20) seçilmiş, makaledeki sonuçlar tasarımda kullanılmamış tohumlarla (101–120) üretilmiştir.
+
+- `results/experiment_results_full.csv`: değerlendirme tohumlarındaki 4960 koşu (ana deney, ablasyonlar, uyum oranı).
+- `results/experiment_results_sensitivity.csv`: eşik ve algılama ufku duyarlılığı (1280 koşu).
+- `results/design/`: tasarım tohumlarındaki koşular (ilk sürüm ve aday politikalar).
 - `results/tables/`: `analyze_results.py` çıktısı özet tablolar ve istatistik testleri.
 - `results/figures/`: `plot_results.py` çıktısı şekiller.
 
@@ -46,8 +51,13 @@ Linux/macOS'ta `.\.venv\Scripts\python.exe` yerine `.venv/bin/python` kullanın.
 # Tek senaryo (görsel)
 .\.venv\Scripts\python.exe run_single.py --lanes 3 --shoulder none --density congested --method DT_DVC --gui
 
-# Tam deney: 4320 koşu, 20 tohum (yarıda kalırsa aynı komutla sürer)
-.\.venv\Scripts\python.exe run_experiments.py --mode full --n-seeds 20 --workers 10
+# Tasarım aşaması: aday politikalar, tohum 1-20
+.\.venv\Scripts\python.exe run_experiments.py --mode design --n-seeds 20 --workers 10 --output-dir results/design
+.\.venv\Scripts\python.exe diagnose_classifier.py --seeds 1-5
+
+# Değerlendirme: tohum 101-120 (yarıda kalırsa aynı komutla sürer)
+.\.venv\Scripts\python.exe run_experiments.py --mode full --seed-start 101 --n-seeds 20 --workers 10
+.\.venv\Scripts\python.exe run_experiments.py --mode sensitivity --seed-start 101 --n-seeds 20 --workers 10
 
 # Tablolar, şekiller ve makale
 .\.venv\Scripts\python.exe analyze_results.py

@@ -21,6 +21,7 @@ from src.decision_table import (
     ModeSupervisor,
     StrategyMode,
     TrafficObservation,
+    classify_los_density,
     classify_observed_density,
 )
 from src.metrics import MetricsCollector
@@ -42,7 +43,7 @@ class CorridorController:
         self.api = sumo_api
         self.highlight_gui = highlight_gui
         ctrl = scenario.controller
-        self.decision_table = CorridorDecisionTable(ctrl.shoulder_reentry_clear_m)
+        self.decision_table = CorridorDecisionTable(ctrl.shoulder_reentry_clear_m, ctrl.main_lane_policy)
         self.supervisor = ModeSupervisor(ctrl.mode_min_dwell_s)
         self.safety_shield = SafetyShield(
             min_safe_gap_m=scenario.controller.min_safe_gap_m,
@@ -188,13 +189,15 @@ class CorridorController:
         else:
             avg_speed = self.scenario.standards.main_speed_limit_mps
 
-        window_km = lookahead / 1000.0
-        density_per_km_lane = len(ahead_main) / (window_km * self.scenario.num_main_lanes)
+        ctrl = self.scenario.controller
+        lane_km = (lookahead / 1000.0) * self.scenario.num_main_lanes
+        density_per_km_lane = len(ahead_main) / lane_km
+        pce = sum(ctrl.heavy_pce if v.is_heavy else 1.0 for v in ahead_main)
+        pce_density = pce / lane_km
 
         shoulder_obstacle_ahead = False
         # Kullanılabilir engelsiz uzunluk kesit sonuyla sınırlıdır
         shoulder_free_ahead = max(0.0, self.scenario.standards.highway_length_m - amb.position_m)
-        ctrl = self.scenario.controller
         if self.scenario.has_shoulder:
             shoulder_idx = self.scenario.shoulder_lane_index
             # Engel penceresi: engelin obstacle_detect_m öncesinden pass_margin sonrasına kadar
@@ -207,10 +210,14 @@ class CorridorController:
                 if -ctrl.obstacle_pass_margin_m <= rel <= ctrl.obstacle_detect_m:
                     shoulder_obstacle_ahead = True
 
-        detected_level = classify_observed_density(avg_speed, density_per_km_lane)
+        if ctrl.classifier == "v1":
+            detected_level = classify_observed_density(avg_speed, density_per_km_lane, ctrl.classifier_scale)
+        else:
+            detected_level = classify_los_density(pce_density, ctrl.classifier_scale)
         return TrafficObservation(
             avg_speed_mps=avg_speed,
             vehicle_density_per_km_lane=density_per_km_lane,
+            pce_density_per_km_lane=pce_density,
             shoulder_obstacle_ahead=shoulder_obstacle_ahead,
             detected_density_level=detected_level,
             ambulance_on_shoulder=(amb.lane_index == self.scenario.shoulder_lane_index),

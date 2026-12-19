@@ -99,6 +99,18 @@ class ControllerParams:
     mode_min_dwell_s: float = 3.0            # Bir moddan çıkmadan önce kalınacak en kısa süre (s)
     ambulance_shield: bool = True            # Ambulansın kendi şerit değişimini de kalkandan geçir
 
+    # Ana şerit politikası: algılanan düzey (düşük, orta, yüksek, sıkışık) -> mod
+    # ("M2": şerit boşaltma, "M2c": işbirlikçi şerit boşaltma, "M4": Fermuar).
+    # Serbest akışta (hizmet düzeyi A) işbirlikçi şerit boşaltma, diğer bütün
+    # düzeylerde Fermuar; tasarım tohumlarında (1..20) seçilmiştir.
+    main_lane_policy: Tuple[str, str, str, str] = ("M2c", "M4", "M4", "M4")
+    # "los": HCM hizmet düzeyi yoğunluk sınırları (binek otomobil eşdeğeri);
+    # "v1": ilk sürümün hız + yoğunluk eşikleri (ablasyon)
+    classifier: str = "los"
+    heavy_pce: float = 2.0                   # Düz arazide ağır taşıt eşdeğeri (HCM)
+    # Sınıflandırıcı ölçeği: > 1 trafiği daha yoğun sınıflar (duyarlılık analizi)
+    classifier_scale: float = 1.0
+
     # B2: SUMO bluelight cihazının tepki mesafesi (karşılaştırma için L ile eşit tutulur)
     bluelight_reaction_dist_m: float = 350.0
     cost_weights: CostFunctionWeights = field(default_factory=CostFunctionWeights)

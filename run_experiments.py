@@ -3,9 +3,15 @@
 Aynı tohum, tüm yöntemlerde aynı araç talebini (rota dosyasını) üretir; bu
 nedenle yöntemler tohum bazında eşleştirilmiş olarak karşılaştırılabilir.
 
+Tasarım ve değerlendirme tohumları ayrıdır: ana şerit politikası 1..20
+tohumlarıyla (--mode design) seçilir, makaledeki sonuçlar 101..120
+tohumlarıyla (--mode full --seed-start 101) üretilir.
+
 Örnek kullanım:
     python run_experiments.py --mode quick
-    python run_experiments.py --mode full --n-seeds 20 --workers 10
+    python run_experiments.py --mode design --n-seeds 20 --workers 10
+    python run_experiments.py --mode full --seed-start 101 --n-seeds 20 --workers 10
+    python run_experiments.py --mode sensitivity --seed-start 101 --n-seeds 20 --workers 10
 
 Çıktı (results/experiment_results_<mod>.csv) her koşudan sonra güncellenir;
 yarıda kalan bir koşu aynı komutla kaldığı yerden sürdürülür.
@@ -39,9 +45,33 @@ METHODS = [
 ]
 COMPLIANCE_LEVELS = [0.2, 0.4, 0.6, 0.8]
 
-# Ablasyon: emniyet şeridine giriş koşulu ve en kısa mod süresi kapatılır
+NOT_OPEN = [ShoulderState.NONE, ShoulderState.PARTIALLY_BLOCKED]
+
+# İlk sürüm: hız + yoğunluk sınıflandırıcısı, yüksek yoğunlukta işbirlikçi şerit boşaltma
+V1 = ControllerParams(main_lane_policy=("M2", "M2", "M2c", "M4"), classifier="v1")
+
+# Tasarım aşamasında denenen sürümler (düşük, orta, yüksek, sıkışık politikası; sınıflandırıcı)
+DESIGN_VARIANTS: Dict[str, ControllerParams] = {
+    "polA": ControllerParams(main_lane_policy=("M2", "M4", "M4", "M4"), classifier="v1"),
+    "polB": ControllerParams(main_lane_policy=("M2", "M2", "M4", "M4"), classifier="v1"),
+    "polC": ControllerParams(main_lane_policy=("M4", "M4", "M4", "M4"), classifier="v1"),
+    "polD": ControllerParams(main_lane_policy=("M2", "M4", "M4", "M4"), classifier="los"),
+    "polE": ControllerParams(main_lane_policy=("M2c", "M4", "M4", "M4"), classifier="los"),
+}
+
+# Ablasyon: (i) emniyet şeridine giriş koşulu ve en kısa mod süresi kapatılır,
+# (ii) ilk politika
 VARIANTS: Dict[str, ControllerParams] = {
     "noHyst": ControllerParams(shoulder_reentry_clear_m=0.0, mode_min_dwell_s=0.0),
+    "polV1": V1,
+}
+
+# Duyarlılık: sınıflandırıcı eşikleri ve algılama ufku
+SENSITIVITY: Dict[str, ControllerParams] = {
+    "cls0.8": ControllerParams(classifier_scale=0.8),
+    "cls1.25": ControllerParams(classifier_scale=1.25),
+    "L250": ControllerParams(lookahead_distance_m=250.0),
+    "L450": ControllerParams(lookahead_distance_m=450.0),
 }
 
 
@@ -57,18 +87,38 @@ def build_main_matrix(seeds: List[int]) -> List[ScenarioConfig]:
     ]
 
 
-def build_ablation_matrix(seeds: List[int]) -> List[ScenarioConfig]:
-    """Histerezissiz DT-DVC; yalnızca kısmen engelli emniyet şeridinde anlamlıdır."""
+def _dtdvc_variants(
+    seeds: List[int], variants: Dict[str, ControllerParams], shoulders: List[ShoulderState]
+) -> List[ScenarioConfig]:
     return [
         ScenarioConfig(
-            lanes, ShoulderState.PARTIALLY_BLOCKED, density, ControlMethod.PROPOSED_DYNAMIC,
+            lanes, shoulder, density, ControlMethod.PROPOSED_DYNAMIC,
             random_seed=seed, variant=name, controller=params,
         )
-        for name, params in VARIANTS.items()
+        for name, params in variants.items()
         for seed in seeds
         for lanes in LANES
+        for shoulder in shoulders
         for density in DENSITIES
     ]
+
+
+def build_ablation_matrix(seeds: List[int]) -> List[ScenarioConfig]:
+    """noHyst yalnızca kısmen engelli emniyet şeridinde, polV1 açık olmayan iki durumda."""
+    return (
+        _dtdvc_variants(seeds, {"noHyst": VARIANTS["noHyst"]}, [ShoulderState.PARTIALLY_BLOCKED])
+        + _dtdvc_variants(seeds, {"polV1": VARIANTS["polV1"]}, NOT_OPEN)
+    )
+
+
+def build_design_matrix(seeds: List[int]) -> List[ScenarioConfig]:
+    """Aday ana şerit politikaları (tasarım tohumları)."""
+    return _dtdvc_variants(seeds, DESIGN_VARIANTS, NOT_OPEN)
+
+
+def build_sensitivity_matrix(seeds: List[int]) -> List[ScenarioConfig]:
+    """Eşik ve ufuk duyarlılığı; emniyet şeridi yok."""
+    return _dtdvc_variants(seeds, SENSITIVITY, [ShoulderState.NONE])
 
 
 def build_compliance_matrix(seeds: List[int]) -> List[ScenarioConfig]:
@@ -117,8 +167,9 @@ def _load_done(csv_path: Path) -> set:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Toplu deney yürütücüsü.")
-    parser.add_argument("--mode", choices=["quick", "full"], default="quick")
-    parser.add_argument("--n-seeds", type=int, default=20, help="Tohum sayısı (1..n).")
+    parser.add_argument("--mode", choices=["quick", "full", "design", "sensitivity"], default="quick")
+    parser.add_argument("--n-seeds", type=int, default=20, help="Tohum sayısı.")
+    parser.add_argument("--seed-start", type=int, default=1, help="İlk tohum (tasarım 1, değerlendirme 101).")
     parser.add_argument("--workers", type=int, default=4, help="Paralel süreç sayısı.")
     parser.add_argument("--output-dir", default="results")
     return parser.parse_args()
@@ -130,10 +181,14 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path = out_dir / f"experiment_results_{args.mode}.csv"
 
+    seeds = list(range(args.seed_start, args.seed_start + args.n_seeds))
     if args.mode == "quick":
         scenarios = build_quick_matrix()
+    elif args.mode == "design":
+        scenarios = build_design_matrix(seeds)
+    elif args.mode == "sensitivity":
+        scenarios = build_sensitivity_matrix(seeds)
     else:
-        seeds = list(range(1, args.n_seeds + 1))
         scenarios = (
             build_main_matrix(seeds)
             + build_ablation_matrix(seeds)
