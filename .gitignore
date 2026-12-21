@@ -13,9 +13,8 @@ Makaleler/
 /*.docx
 /*.pdf
 
-# Makale çıktıları komutla yeniden üretilir (python -m paper.build_paper)
-paper/*.docx
-paper/*.pdf
+# Makale ve makale üreticisi depoda paylaşılmaz
+paper/
 
 # Eski makale üreticisi (yerini paper/ aldı)
 build_article_docx.py

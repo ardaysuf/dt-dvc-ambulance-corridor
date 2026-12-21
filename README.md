@@ -22,7 +22,6 @@
 - `run_single.py`, `run_experiments.py`, `analyze_results.py`, `plot_results.py`: komut satırı betikleri.
 - `make_screenshots.py`: makaledeki Şekil 1 için SUMO-GUI görüntüleri (tekrar üretilebilir).
 - `diagnose_classifier.py`: ilk sürümün hız eşikli sınıflandırıcısı ile HCM sınıflandırıcısının aynı gözlemlerdeki çıktıları.
-- `paper/`: IEEE biçimli makaleyi sonuçlardan üreten kod (`build_paper.py`, `results_text.py`, `references.py`).
 - `results/v1_single_seed/`: en eski sürümün tek tohumlu sonuçları (yalnızca karşılaştırma için).
 
 ## Kurulum
@@ -60,10 +59,9 @@ Kurallar tasarım tohumlarında (1–20) seçilmiş, makaledeki sonuçlar tasar�
 .\.venv\Scripts\python.exe run_experiments.py --mode full --seed-start 101 --n-seeds 20 --workers 10
 .\.venv\Scripts\python.exe run_experiments.py --mode sensitivity --seed-start 101 --n-seeds 20 --workers 10
 
-# Tablolar, şekiller ve makale
+# Tablolar ve şekiller
 .\.venv\Scripts\python.exe analyze_results.py
 .\.venv\Scripts\python.exe plot_results.py
-.\.venv\Scripts\python.exe -m paper.build_paper
 ```
 
 Aynı tohum bütün yöntemlerde aynı araç talebini üretir; karşılaştırmalar bu nedenle tohum bazında eşleştirilmiştir.
